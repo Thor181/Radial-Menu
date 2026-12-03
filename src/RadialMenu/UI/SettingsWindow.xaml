@@ -1,0 +1,206 @@
+<Window x:Class="RadialMenu.UI.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:RadialMenu.UI"
+        Title="RadialMenu — настройки"
+        Width="1080" Height="700" MinWidth="920" MinHeight="600"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI" FontSize="13">
+    <Window.Resources>
+        <ui:EnumVisibilityConverter x:Key="EnumVis" />
+        <Style x:Key="Caption" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,10,0,3" />
+            <Setter Property="Foreground" Value="#555" />
+        </Style>
+        <Style x:Key="Header" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Padding" Value="4,3" />
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Padding" Value="6,4" />
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="12,4" />
+            <Setter Property="MinWidth" Value="32" />
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="14">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="240" />
+            <ColumnDefinition Width="18" />
+            <ColumnDefinition Width="360" />
+            <ColumnDefinition Width="18" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Список пунктов -->
+        <DockPanel Grid.Column="0">
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Header}" Text="Пункты меню" />
+            <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="#777" FontSize="11"
+                       Text="Порядок меняется перетаскиванием. Первый пункт — сверху, дальше по часовой стрелке. От 2 до 12 пунктов." />
+            <Grid DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="4" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="4" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="4" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="AddButton" Grid.Column="0" Padding="4" Content="Добавить" Click="Add_Click" />
+                <Button x:Name="RemoveButton" Grid.Column="2" Padding="4" Content="Удалить" Click="Remove_Click" />
+                <Button Grid.Column="4" Padding="4" Content="▲" ToolTip="Выше" Click="Up_Click" />
+                <Button Grid.Column="6" Padding="4" Content="▼" ToolTip="Ниже" Click="Down_Click" />
+            </Grid>
+            <ListBox x:Name="ItemsList" ItemsSource="{Binding Items}" AllowDrop="True"
+                     PreviewMouseLeftButtonDown="ItemsList_PreviewMouseLeftButtonDown"
+                     PreviewMouseMove="ItemsList_PreviewMouseMove"
+                     Drop="ItemsList_Drop"
+                     SelectionChanged="ItemsList_SelectionChanged">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Label}" Padding="2,4" />
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <!-- Редактор пункта -->
+        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="EditorPanel" DataContext="{Binding SelectedItem, ElementName=ItemsList}" Margin="0,0,6,0">
+                <TextBlock Style="{StaticResource Header}" Text="Пункт" />
+
+                <TextBlock Style="{StaticResource Caption}" Text="Подпись" />
+                <TextBox Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}" />
+
+                <TextBlock Style="{StaticResource Caption}" Text="Действие" />
+                <ComboBox ItemsSource="{x:Static ui:Options.Actions}" DisplayMemberPath="Title" SelectedValuePath="Value"
+                          SelectedValue="{Binding Action}" />
+
+                <StackPanel Visibility="{Binding Action, Converter={StaticResource EnumVis}, ConverterParameter=Media}">
+                    <TextBlock Style="{StaticResource Caption}" Text="Клавиша" />
+                    <ComboBox ItemsSource="{x:Static ui:Options.MediaCommands}" DisplayMemberPath="Title" SelectedValuePath="Value"
+                              SelectedValue="{Binding Media}" />
+                </StackPanel>
+
+                <StackPanel Visibility="{Binding Action, Converter={StaticResource EnumVis}, ConverterParameter=Launch}">
+                    <TextBlock Style="{StaticResource Caption}" Text="Программа или файл" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Margin="4,0,0,0" Content="…" Click="BrowsePath_Click" />
+                        <TextBox Text="{Binding Path, UpdateSourceTrigger=PropertyChanged}" />
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource Caption}" Text="Аргументы" />
+                    <TextBox Text="{Binding Arguments, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Style="{StaticResource Caption}" Text="Рабочая папка (необязательно)" />
+                    <TextBox Text="{Binding WorkingDirectory, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+
+                <StackPanel Visibility="{Binding Action, Converter={StaticResource EnumVis}, ConverterParameter=Url}">
+                    <TextBlock Style="{StaticResource Caption}" Text="Адрес" />
+                    <TextBox Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+
+                <StackPanel Visibility="{Binding Action, Converter={StaticResource EnumVis}, ConverterParameter=Command}">
+                    <TextBlock Style="{StaticResource Caption}" Text="Оболочка" />
+                    <ComboBox ItemsSource="{x:Static ui:Options.Shells}" DisplayMemberPath="Title" SelectedValuePath="Value"
+                              SelectedValue="{Binding Shell}" />
+                    <TextBlock Style="{StaticResource Caption}" Text="Команда" />
+                    <TextBox Text="{Binding Command, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True"
+                             TextWrapping="Wrap" Height="96" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" />
+                    <CheckBox Margin="0,8,0,0" Content="Показывать окно" IsChecked="{Binding ShowWindow}" />
+                </StackPanel>
+
+                <TextBlock Style="{StaticResource Header}" Margin="0,22,0,4" Text="Иконка" />
+                <ComboBox ItemsSource="{x:Static ui:Options.IconKinds}" DisplayMemberPath="Title" SelectedValuePath="Value"
+                          SelectedValue="{Binding IconKind}" />
+
+                <StackPanel Visibility="{Binding IconKind, Converter={StaticResource EnumVis}, ConverterParameter=Glyph}">
+                    <TextBlock Style="{StaticResource Caption}" Text="Значок" />
+                    <ComboBox ItemsSource="{x:Static ui:GlyphCatalog.All}" SelectedValuePath="Code" SelectedValue="{Binding Glyph}"
+                              MaxDropDownHeight="380">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Char}" FontFamily="{x:Static ui:RingView.IconFont}" FontSize="18"
+                                               Width="28" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Visibility="{Binding IconKind, Converter={StaticResource EnumVis}, ConverterParameter=File}">
+                    <TextBlock Style="{StaticResource Caption}" Text="Файл изображения (PNG, ICO, JPG)" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Margin="4,0,0,0" Content="…" Click="BrowseIcon_Click" />
+                        <TextBox Text="{Binding IconPath, UpdateSourceTrigger=PropertyChanged}" />
+                    </DockPanel>
+                </StackPanel>
+
+                <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Foreground="#777" FontSize="11"
+                           Visibility="{Binding IconKind, Converter={StaticResource EnumVis}, ConverterParameter=Auto}"
+                           Text="Для программ берётся иконка файла, для остальных действий — подходящий значок." />
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Предпросмотр и общие настройки -->
+        <DockPanel Grid.Column="4">
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Header}" Text="Предпросмотр" />
+
+            <StackPanel DockPanel.Dock="Bottom">
+                <TextBlock Style="{StaticResource Header}" Margin="0,14,0,0" Text="Общие" />
+
+                <TextBlock Style="{StaticResource Caption}">
+                    <Run Text="Удержание Caps Lock до открытия меню:" />
+                    <Run Text="{Binding HoldThresholdMs, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" мс" FontWeight="SemiBold" />
+                </TextBlock>
+                <Slider Minimum="100" Maximum="2000" TickFrequency="50" IsSnapToTickEnabled="True"
+                        Value="{Binding HoldThresholdMs}" />
+
+                <TextBlock Style="{StaticResource Caption}">
+                    <Run Text="Радиус кольца:" />
+                    <Run Text="{Binding OuterRadius, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" px" FontWeight="SemiBold" />
+                </TextBlock>
+                <Slider Minimum="100" Maximum="300" TickFrequency="5" IsSnapToTickEnabled="True"
+                        Value="{Binding OuterRadius}" />
+
+                <TextBlock Style="{StaticResource Caption}">
+                    <Run Text="Мёртвая зона в центре:" />
+                    <Run Text="{Binding DeadZoneRadius, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" px" FontWeight="SemiBold" />
+                </TextBlock>
+                <Slider Minimum="20" Maximum="100" TickFrequency="2" IsSnapToTickEnabled="True"
+                        Value="{Binding DeadZoneRadius}" />
+
+                <CheckBox Margin="0,14,0,0" Content="Запускать вместе с Windows" IsChecked="{Binding Autostart}" />
+                <CheckBox Margin="0,8,0,0" Content="Запускать с правами администратора" IsChecked="{Binding RunAsAdmin}" />
+                <TextBlock Margin="20,2,0,0" TextWrapping="Wrap" Foreground="#777" FontSize="11"
+                           Text="Нужно, чтобы меню работало, когда активно окно, запущенное от администратора." />
+            </StackPanel>
+
+            <Border Background="#2B2B2E" CornerRadius="8" Margin="0,4,0,0">
+                <Viewbox Stretch="Uniform" Margin="10">
+                    <ui:RingView x:Name="Preview" />
+                </Viewbox>
+            </Border>
+        </DockPanel>
+
+        <!-- Кнопки -->
+        <DockPanel Grid.Row="1" Grid.ColumnSpan="5" Margin="0,14,0,0" LastChildFill="False">
+            <Button DockPanel.Dock="Left" Content="Сбросить к умолчаниям" Click="Reset_Click" />
+            <Button DockPanel.Dock="Left" Margin="8,0,0,0" Content="Открыть папку настроек" Click="OpenFolder_Click" />
+            <Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="Закрыть" IsCancel="True" Click="Close_Click" />
+            <Button x:Name="ApplyButton" DockPanel.Dock="Right" Content="Применить" IsDefault="True" Click="Apply_Click" />
+        </DockPanel>
+    </Grid>
+</Window>
