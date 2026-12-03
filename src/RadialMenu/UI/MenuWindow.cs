@@ -19,6 +19,7 @@ internal sealed class MenuWindow : Window
     private readonly RingView ring = new();
     private readonly ScaleTransform scale = new(1, 1);
     private readonly DispatcherTimer poll;
+    private readonly DispatcherTimer overlayTimer;
     private Native.POINT start;
     private double dpiScale = 1;
     private IntPtr hwnd;
@@ -45,6 +46,13 @@ internal sealed class MenuWindow : Window
         poll = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(15) };
         poll.Tick += (_, _) => ring.Highlighted = ComputeSelection();
 
+        overlayTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) };
+        overlayTimer.Tick += (_, _) =>
+        {
+            overlayTimer.Stop();
+            ring.Overlay = null;
+        };
+
         SourceInitialized += (_, _) =>
         {
             hwnd = new WindowInteropHelper(this).Handle;
@@ -52,6 +60,18 @@ internal sealed class MenuWindow : Window
             ex |= Native.WS_EX_NOACTIVATE | Native.WS_EX_TOOLWINDOW | Native.WS_EX_TRANSPARENT;
             Native.SetWindowLongPtr(hwnd, Native.GWL_EXSTYLE, new IntPtr(ex));
         };
+    }
+
+    /// <summary>Монитор, на котором открыто меню.</summary>
+    public IntPtr Monitor { get; private set; }
+
+    /// <summary>Ненадолго показывает текст в центре кольца.</summary>
+    public void ShowOverlay(string text)
+    {
+        if (!IsVisible) return;
+        ring.Overlay = text;
+        overlayTimer.Stop();
+        overlayTimer.Start();
     }
 
     /// <summary>Создаёт HWND заранее, чтобы первое открытие было мгновенным.</summary>
@@ -71,11 +91,14 @@ internal sealed class MenuWindow : Window
     {
         Native.GetCursorPos(out start);
         var mon = Native.MonitorFromPoint(start, Native.MONITOR_DEFAULTTONEAREST);
+        Monitor = mon;
         var mi = new Native.MONITORINFO { cbSize = Marshal.SizeOf<Native.MONITORINFO>() };
         Native.GetMonitorInfo(mon, ref mi);
         dpiScale = Native.GetDpiForMonitor(mon, 0, out uint dpiX, out _) == 0 ? dpiX / 96.0 : 1.0;
 
         ring.Highlighted = -1;
+        ring.Overlay = null;
+        overlayTimer.Stop();
         BeginAnimation(OpacityProperty, null);
         Opacity = 0;
         if (!IsVisible) Show();
@@ -102,6 +125,8 @@ internal sealed class MenuWindow : Window
     public void HideMenu()
     {
         poll.Stop();
+        overlayTimer.Stop();
+        ring.Overlay = null;
         BeginAnimation(OpacityProperty, null);
         Opacity = 0;
         Hide();

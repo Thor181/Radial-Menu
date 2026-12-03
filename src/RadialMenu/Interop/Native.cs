@@ -30,6 +30,7 @@ internal static class Native
     public const int WH_MOUSE_LL = 14;
     public const int WM_RBUTTONDOWN = 0x0204;
     public const int WM_RBUTTONUP = 0x0205;
+    public const int WM_MOUSEWHEEL = 0x020A;
     public const uint LLMHF_INJECTED = 0x01;
 
     [StructLayout(LayoutKind.Sequential)]

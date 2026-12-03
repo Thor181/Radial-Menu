@@ -26,6 +26,9 @@ public enum ShellKind { PowerShell, Cmd }
 
 public enum IconKind { Auto, Glyph, File }
 
+/// <summary>Что делает колесо мыши, пока меню открыто.</summary>
+public enum WheelAction { None, Volume, Brightness, Tracks }
+
 public sealed class MenuItemConfig : ObservableObject
 {
     private string label = "";
@@ -87,6 +90,9 @@ public sealed class AppConfig : ObservableObject
     private double deadZoneRadius = 40;
     private bool autostart;
     private bool runAsAdmin;
+    private WheelAction wheelAction = WheelAction.Volume;
+    private int volumeStep = 2;
+    private int brightnessStep = 5;
 
     public int Version { get; set; } = 1;
     public int HoldThresholdMs { get => holdThresholdMs; set => Set(ref holdThresholdMs, value); }
@@ -94,6 +100,11 @@ public sealed class AppConfig : ObservableObject
     public double DeadZoneRadius { get => deadZoneRadius; set => Set(ref deadZoneRadius, value); }
     public bool Autostart { get => autostart; set => Set(ref autostart, value); }
     public bool RunAsAdmin { get => runAsAdmin; set => Set(ref runAsAdmin, value); }
+    public WheelAction WheelAction { get => wheelAction; set => Set(ref wheelAction, value); }
+    /// <summary>Шаг громкости на один щелчок колеса, % (Windows меняет громкость медиаклавишей на 2%).</summary>
+    public int VolumeStep { get => volumeStep; set => Set(ref volumeStep, value); }
+    /// <summary>Шаг яркости на один щелчок колеса, %.</summary>
+    public int BrightnessStep { get => brightnessStep; set => Set(ref brightnessStep, value); }
     public ObservableCollection<MenuItemConfig> Items { get; set; } = new();
 
     public static List<MenuItemConfig> DefaultItems() =>
@@ -124,6 +135,9 @@ public sealed class AppConfig : ObservableObject
         HoldThresholdMs = Math.Clamp(HoldThresholdMs, 50, 5000);
         OuterRadius = Math.Clamp(OuterRadius, 80, 400);
         DeadZoneRadius = Math.Clamp(DeadZoneRadius, 10, OuterRadius * 0.6);
+        if (!Enum.IsDefined(WheelAction)) WheelAction = WheelAction.Volume;
+        VolumeStep = Math.Clamp(VolumeStep / 2 * 2, 2, 20);
+        BrightnessStep = Math.Clamp(BrightnessStep, 1, 25);
         Items ??= new();
         for (int i = Items.Count - 1; i >= 0; i--)
             if (Items[i] is null) Items.RemoveAt(i);

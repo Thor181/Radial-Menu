@@ -57,6 +57,12 @@ internal sealed class CapsLockHook : IDisposable
     /// <summary>Caps отпущен при открытом меню.</summary>
     public event Action? MenuReleased;
 
+    /// <summary>Перехватывать ли колесо мыши, пока меню открыто.</summary>
+    public bool CaptureWheel { get; set; }
+
+    /// <summary>Колесо прокручено при открытом меню. Аргумент — delta (кратно 120 на щелчок, положительное — от себя).</summary>
+    public event Action<int>? WheelScrolled;
+
     /// <summary>Меню закрыто без выбора (нажата ПКМ).</summary>
     public event Action? MenuCancelled;
 
@@ -130,6 +136,13 @@ internal sealed class CapsLockHook : IDisposable
             state = State.Swallow;
             swallowRightUp = true;
             dispatcher.BeginInvoke(() => MenuCancelled?.Invoke());
+            return true;
+        }
+
+        if (msg == Native.WM_MOUSEWHEEL && state == State.Menu && CaptureWheel)
+        {
+            int delta = (short)(m.mouseData >> 16);
+            dispatcher.BeginInvoke(() => WheelScrolled?.Invoke(delta));
             return true;
         }
 

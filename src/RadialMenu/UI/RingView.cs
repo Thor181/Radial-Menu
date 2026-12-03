@@ -29,10 +29,23 @@ public sealed class RingView : FrameworkElement
     private static readonly Typeface IconFace = new(IconFont, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
 
     private int highlighted = -1;
+    private string? overlay;
 
     public IReadOnlyList<RingItemVisual> Items { get; set; } = [];
     public double OuterRadius { get; set; } = 150;
     public double DeadZone { get; set; } = 40;
+
+    /// <summary>Временный текст в центре (например, уровень яркости); важнее подписи выбранного сектора.</summary>
+    public string? Overlay
+    {
+        get => overlay;
+        set
+        {
+            if (overlay == value) return;
+            overlay = value;
+            InvalidateVisual();
+        }
+    }
 
     public int Highlighted
     {
@@ -103,10 +116,13 @@ public sealed class RingView : FrameworkElement
             }
         }
 
-        if (highlighted >= 0 && highlighted < n && !string.IsNullOrEmpty(Items[highlighted].Label))
+        string? centerText = !string.IsNullOrEmpty(overlay) ? overlay
+            : highlighted >= 0 && highlighted < n ? Items[highlighted].Label
+            : null;
+        if (!string.IsNullOrEmpty(centerText))
         {
             double w = inner * 1.6;
-            var t = new FormattedText(Items[highlighted].Label, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, CenterFace, Math.Clamp(outer * 0.09, 11, 18), TextBrush, dip)
+            var t = new FormattedText(centerText, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, CenterFace, Math.Clamp(outer * 0.09, 11, 18), TextBrush, dip)
             {
                 MaxTextWidth = w,
                 MaxLineCount = 3,

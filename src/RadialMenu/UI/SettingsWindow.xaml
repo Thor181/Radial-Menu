@@ -182,6 +182,30 @@
                 <Slider Minimum="20" Maximum="100" TickFrequency="2" IsSnapToTickEnabled="True"
                         Value="{Binding DeadZoneRadius}" />
 
+                <TextBlock Style="{StaticResource Caption}" Text="Колесо мыши при открытом меню" />
+                <ComboBox ItemsSource="{x:Static ui:Options.WheelActions}" DisplayMemberPath="Title" SelectedValuePath="Value"
+                          SelectedValue="{Binding WheelAction}" />
+
+                <StackPanel Visibility="{Binding WheelAction, Converter={StaticResource EnumVis}, ConverterParameter=Volume}">
+                    <TextBlock Style="{StaticResource Caption}">
+                        <Run Text="Шаг громкости:" />
+                        <Run Text="{Binding VolumeStep, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" %" FontWeight="SemiBold" />
+                    </TextBlock>
+                    <Slider Minimum="2" Maximum="20" TickFrequency="2" IsSnapToTickEnabled="True"
+                            Value="{Binding VolumeStep}" />
+                </StackPanel>
+
+                <StackPanel Visibility="{Binding WheelAction, Converter={StaticResource EnumVis}, ConverterParameter=Brightness}">
+                    <TextBlock Style="{StaticResource Caption}">
+                        <Run Text="Шаг яркости:" />
+                        <Run Text="{Binding BrightnessStep, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" %" FontWeight="SemiBold" />
+                    </TextBlock>
+                    <Slider Minimum="1" Maximum="25" TickFrequency="1" IsSnapToTickEnabled="True"
+                            Value="{Binding BrightnessStep}" />
+                    <TextBlock Margin="0,2,0,0" TextWrapping="Wrap" Foreground="#777" FontSize="11"
+                               Text="Меняется яркость монитора, на котором открыто меню. Внешнему монитору нужна поддержка DDC/CI." />
+                </StackPanel>
+
                 <CheckBox Margin="0,14,0,0" Content="Запускать вместе с Windows" IsChecked="{Binding Autostart}" />
                 <CheckBox Margin="0,8,0,0" Content="Запускать с правами администратора" IsChecked="{Binding RunAsAdmin}" />
                 <TextBlock Margin="20,2,0,0" TextWrapping="Wrap" Foreground="#777" FontSize="11"

@@ -34,6 +34,14 @@ public static class Options
         new(ShellKind.Cmd, "Командная строка (cmd)"),
     ];
 
+    public static IReadOnlyList<Option> WheelActions { get; } =
+    [
+        new(WheelAction.Volume, "Громкость"),
+        new(WheelAction.Brightness, "Яркость монитора"),
+        new(WheelAction.Tracks, "Переключение треков"),
+        new(WheelAction.None, "Ничего (прокрутка как обычно)"),
+    ];
+
     public static IReadOnlyList<Option> IconKinds { get; } =
     [
         new(IconKind.Auto, "Автоматически"),

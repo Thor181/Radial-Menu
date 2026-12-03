@@ -38,7 +38,7 @@ public static class ActionRunner
         }
     }
 
-    private static void SendMedia(MediaCommand cmd)
+    public static void SendMedia(MediaCommand cmd)
     {
         ushort vk = cmd switch
         {

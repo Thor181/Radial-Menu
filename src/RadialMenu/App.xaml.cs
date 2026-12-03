@@ -24,6 +24,8 @@ public partial class App : Application
     private TrayIcon? tray;
     private SettingsWindow? settings;
     private bool paused;
+    /// <summary>Накопленная прокрутка колеса (у мышей с плавной прокруткой delta меньше 120).</summary>
+    private int wheelAccum;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -77,10 +79,13 @@ public partial class App : Application
         hook.MenuRequested += OnMenuRequested;
         hook.MenuReleased += OnMenuReleased;
         hook.MenuCancelled += () => menu?.HideMenu();
+        hook.WheelScrolled += OnWheel;
         hook.Install();
 
         tray = new TrayIcon(ShowSettings, TogglePause, ToggleAutostart, ExitApp);
         ActionRunner.Error += msg => Dispatcher.BeginInvoke(() => tray?.ShowError(msg));
+        Brightness.Changed += v => Dispatcher.BeginInvoke(() => menu?.ShowOverlay($"Яркость {v}%"));
+        Brightness.Failed += () => Dispatcher.BeginInvoke(() => menu?.ShowOverlay("Яркость недоступна"));
 
         ApplyRuntime();
         ApplyStartupRegistration();
@@ -106,6 +111,7 @@ public partial class App : Application
     private void OnMenuRequested()
     {
         if (menuItems.Count == 0 || menu is null) return;
+        wheelAccum = 0;
         menu.ShowAtCursor();
     }
 
@@ -118,9 +124,47 @@ public partial class App : Application
             ActionRunner.Run(menuItems[index]);
     }
 
+    private void OnWheel(int delta)
+    {
+        if (menu is null || !menu.IsVisible) return;
+        wheelAccum += delta;
+        int notches = wheelAccum / 120;
+        if (notches == 0) return;
+        wheelAccum -= notches * 120;
+
+        try
+        {
+            switch (config.WheelAction)
+            {
+                case WheelAction.Volume:
+                    var key = notches > 0 ? MediaCommand.VolumeUp : MediaCommand.VolumeDown;
+                    // Одно нажатие медиаклавиши меняет громкость на 2%.
+                    for (int i = 0, n = Math.Abs(notches) * config.VolumeStep / 2; i < n; i++)
+                        ActionRunner.SendMedia(key);
+                    break;
+
+                case WheelAction.Brightness:
+                    Brightness.Adjust(menu.Monitor, notches * config.BrightnessStep);
+                    break;
+
+                case WheelAction.Tracks:
+                    // От себя — следующий трек, на себя — предыдущий; по одному за щелчок.
+                    var track = notches > 0 ? MediaCommand.NextTrack : MediaCommand.PreviousTrack;
+                    for (int i = 0; i < Math.Abs(notches); i++) ActionRunner.SendMedia(track);
+                    menu.ShowOverlay(notches > 0 ? "Следующий трек" : "Предыдущий трек");
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("Ошибка обработки колеса мыши", ex);
+        }
+    }
+
     private void ApplyRuntime()
     {
         hook!.Threshold = TimeSpan.FromMilliseconds(config.HoldThresholdMs);
+        hook.CaptureWheel = config.WheelAction != WheelAction.None;
         menuItems = config.Items.ToList();
         IconResolver.ClearCache();
         menu!.SetItems(menuItems.Select(IconResolver.ToVisual).ToList(), config.OuterRadius, config.DeadZoneRadius);
