@@ -161,8 +161,12 @@
             <StackPanel DockPanel.Dock="Bottom">
                 <TextBlock Style="{StaticResource Header}" Margin="0,14,0,0" Text="Общие" />
 
+                <TextBlock Style="{StaticResource Caption}" Text="Открывать меню" />
+                <ComboBox ItemsSource="{x:Static ui:Options.Triggers}" DisplayMemberPath="Title" SelectedValuePath="Value"
+                          SelectedValue="{Binding Trigger}" />
+
                 <TextBlock Style="{StaticResource Caption}">
-                    <Run Text="Удержание Caps Lock до открытия меню:" />
+                    <Run Text="Удержание до открытия меню:" />
                     <Run Text="{Binding HoldThresholdMs, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" мс" FontWeight="SemiBold" />
                 </TextBlock>
                 <Slider Minimum="100" Maximum="2000" TickFrequency="50" IsSnapToTickEnabled="True"

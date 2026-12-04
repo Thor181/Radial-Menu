@@ -19,7 +19,7 @@ public partial class App : Application
 
     private AppConfig config = null!;
     private List<MenuItemConfig> menuItems = [];
-    private CapsLockHook? hook;
+    private MenuHook? hook;
     private MenuWindow? menu;
     private TrayIcon? tray;
     private SettingsWindow? settings;
@@ -72,7 +72,7 @@ public partial class App : Application
         menu = new MenuWindow();
         menu.Prepare();
 
-        hook = new CapsLockHook(Dispatcher)
+        hook = new MenuHook(Dispatcher)
         {
             ShouldBypass = () => paused || Fullscreen.IsForegroundFullscreen(),
         };
@@ -164,6 +164,7 @@ public partial class App : Application
     private void ApplyRuntime()
     {
         hook!.Threshold = TimeSpan.FromMilliseconds(config.HoldThresholdMs);
+        hook.Trigger = config.Trigger;
         hook.CaptureWheel = config.WheelAction != WheelAction.None;
         menuItems = config.Items.ToList();
         IconResolver.ClearCache();

@@ -207,6 +207,7 @@ public partial class SettingsWindow : Window
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
 
         var defaults = AppConfig.CreateDefault();
+        working.Trigger = defaults.Trigger;
         working.HoldThresholdMs = defaults.HoldThresholdMs;
         working.OuterRadius = defaults.OuterRadius;
         working.DeadZoneRadius = defaults.DeadZoneRadius;
