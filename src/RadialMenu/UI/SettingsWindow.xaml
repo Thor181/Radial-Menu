@@ -210,7 +210,11 @@
                                Text="Меняется яркость монитора, на котором открыто меню. Внешнему монитору нужна поддержка DDC/CI." />
                 </StackPanel>
 
-                <CheckBox Margin="0,14,0,0" Content="Запускать вместе с Windows" IsChecked="{Binding Autostart}" />
+                <CheckBox Margin="0,14,0,0" Content="Показывать, что сейчас играет" IsChecked="{Binding ShowMedia}" />
+                <TextBlock Margin="20,2,0,0" TextWrapping="Wrap" Foreground="#777" FontSize="11"
+                           Text="Карточка с обложкой и таймлайном под кольцом, если в каком-то плеере идёт воспроизведение." />
+
+                <CheckBox Margin="0,8,0,0" Content="Запускать вместе с Windows" IsChecked="{Binding Autostart}" />
                 <CheckBox Margin="0,8,0,0" Content="Запускать с правами администратора" IsChecked="{Binding RunAsAdmin}" />
                 <TextBlock Margin="20,2,0,0" TextWrapping="Wrap" Foreground="#777" FontSize="11"
                            Text="Нужно, чтобы меню работало, когда активно окно, запущенное от администратора." />

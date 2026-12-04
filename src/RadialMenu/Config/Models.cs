@@ -97,6 +97,7 @@ public sealed class AppConfig : ObservableObject
     private WheelAction wheelAction = WheelAction.Volume;
     private int volumeStep = 2;
     private int brightnessStep = 5;
+    private bool showMedia = true;
 
     public int Version { get; set; } = 1;
     public MenuTrigger Trigger { get => trigger; set => Set(ref trigger, value); }
@@ -110,6 +111,8 @@ public sealed class AppConfig : ObservableObject
     public int VolumeStep { get => volumeStep; set => Set(ref volumeStep, value); }
     /// <summary>Шаг яркости на один щелчок колеса, %.</summary>
     public int BrightnessStep { get => brightnessStep; set => Set(ref brightnessStep, value); }
+    /// <summary>Показывать под кольцом, что сейчас играет, с таймлайном.</summary>
+    public bool ShowMedia { get => showMedia; set => Set(ref showMedia, value); }
     public ObservableCollection<MenuItemConfig> Items { get; set; } = new();
 
     public static List<MenuItemConfig> DefaultItems() =>

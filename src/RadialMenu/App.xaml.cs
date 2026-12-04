@@ -3,6 +3,7 @@ using RadialMenu.Actions;
 using RadialMenu.Config;
 using RadialMenu.Input;
 using RadialMenu.Interop;
+using RadialMenu.Media;
 using RadialMenu.UI;
 
 namespace RadialMenu;
@@ -21,6 +22,7 @@ public partial class App : Application
     private List<MenuItemConfig> menuItems = [];
     private MenuHook? hook;
     private MenuWindow? menu;
+    private MediaMonitor? media;
     private TrayIcon? tray;
     private SettingsWindow? settings;
     private bool paused;
@@ -72,6 +74,13 @@ public partial class App : Application
         menu = new MenuWindow();
         menu.Prepare();
 
+        media = new MediaMonitor(Dispatcher);
+        media.Changed += () =>
+        {
+            if (menu.IsVisible) menu.SetMedia(config.ShowMedia ? media.Current : null);
+        };
+        media.Start();
+
         hook = new MenuHook(Dispatcher)
         {
             ShouldBypass = () => paused || Fullscreen.IsForegroundFullscreen(),
@@ -112,7 +121,10 @@ public partial class App : Application
     {
         if (menuItems.Count == 0 || menu is null) return;
         wheelAccum = 0;
+        menu.SetMedia(config.ShowMedia ? media?.Current : null);
         menu.ShowAtCursor();
+        // Снимок обычно уже актуален (обновляется по событиям), но позицию и смену сессии перепроверяем.
+        if (config.ShowMedia) media?.Refresh();
     }
 
     private void OnMenuReleased()
