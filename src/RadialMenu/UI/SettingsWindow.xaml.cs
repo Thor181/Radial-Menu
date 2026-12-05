@@ -207,9 +207,11 @@ public partial class SettingsWindow : Window
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
 
         var defaults = AppConfig.CreateDefault();
+        working.Trigger = defaults.Trigger;
         working.HoldThresholdMs = defaults.HoldThresholdMs;
         working.OuterRadius = defaults.OuterRadius;
         working.DeadZoneRadius = defaults.DeadZoneRadius;
+        working.ShowMedia = defaults.ShowMedia;
         working.Items.Clear();
         foreach (var item in defaults.Items) working.Items.Add(item);
         ItemsList.SelectedIndex = 0;

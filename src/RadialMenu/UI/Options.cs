@@ -34,6 +34,13 @@ public static class Options
         new(ShellKind.Cmd, "Командная строка (cmd)"),
     ];
 
+    public static IReadOnlyList<Option> Triggers { get; } =
+    [
+        new(MenuTrigger.CapsLock, "Удержание Caps Lock"),
+        new(MenuTrigger.MiddleButton, "Удержание колеса мыши"),
+        new(MenuTrigger.Both, "Caps Lock или колесо мыши"),
+    ];
+
     public static IReadOnlyList<Option> WheelActions { get; } =
     [
         new(WheelAction.Volume, "Громкость"),

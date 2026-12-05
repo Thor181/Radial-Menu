@@ -30,6 +30,8 @@ internal static class Native
     public const int WH_MOUSE_LL = 14;
     public const int WM_RBUTTONDOWN = 0x0204;
     public const int WM_RBUTTONUP = 0x0205;
+    public const int WM_MBUTTONDOWN = 0x0207;
+    public const int WM_MBUTTONUP = 0x0208;
     public const int WM_MOUSEWHEEL = 0x020A;
     public const uint LLMHF_INJECTED = 0x01;
 
@@ -56,7 +58,10 @@ internal static class Native
     public static extern IntPtr GetModuleHandle(string? lpModuleName);
 
     // --- SendInput ---
+    public const uint INPUT_MOUSE = 0;
     public const uint INPUT_KEYBOARD = 1;
+    public const uint MOUSEEVENTF_MIDDLEDOWN = 0x0020;
+    public const uint MOUSEEVENTF_MIDDLEUP = 0x0040;
     public const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
     public const uint KEYEVENTF_KEYUP = 0x0002;
 
@@ -118,6 +123,12 @@ internal static class Native
             U = new InputUnion { ki = new KEYBDINPUT { wVk = vk, wScan = scan, dwFlags = flags } },
         };
     }
+
+    public static INPUT MouseButton(uint flags) => new()
+    {
+        type = INPUT_MOUSE,
+        U = new InputUnion { mi = new MOUSEINPUT { dwFlags = flags } },
+    };
 
     public static void Send(params INPUT[] inputs) =>
         SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());

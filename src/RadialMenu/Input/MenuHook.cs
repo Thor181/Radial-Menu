@@ -1,15 +1,15 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
+using RadialMenu.Config;
 using RadialMenu.Interop;
 
 namespace RadialMenu.Input;
 
 /// <summary>
-/// Перехватывает Caps Lock через низкоуровневый хук клавиатуры.
-/// Короткое нажатие работает как обычный Caps Lock, удержание дольше порога открывает меню.
+/// Перехватывает клавишу-триггер меню через низкоуровневые хуки: Caps Lock или среднюю кнопку мыши (колесо).
+/// Короткое нажатие работает как обычно, удержание дольше порога открывает меню.
 /// </summary>
-internal sealed class CapsLockHook : IDisposable
+internal sealed class MenuHook : IDisposable
 {
     private const uint VK_CAPITAL = 0x14;
     private const ushort CapsScan = 0x3A;
@@ -17,13 +17,13 @@ internal sealed class CapsLockHook : IDisposable
     private enum State
     {
         Idle,
-        /// <summary>Caps нажат, ждём порог.</summary>
+        /// <summary>Триггер нажат, ждём порог.</summary>
         Pending,
-        /// <summary>Меню открыто, ждём отпускания Caps.</summary>
+        /// <summary>Меню открыто, ждём отпускания триггера.</summary>
         Menu,
-        /// <summary>Тап уже отправлен (Caps «пересёкся» с другой клавишей), глушим Caps до отпускания.</summary>
+        /// <summary>Нажатие уже обработано, глушим триггер до отпускания.</summary>
         Swallow,
-        /// <summary>Пауза или полноэкранное окно — пропускаем Caps как есть до отпускания.</summary>
+        /// <summary>Пауза или полноэкранное окно — пропускаем триггер как есть до отпускания.</summary>
         Bypass,
     }
 
@@ -34,10 +34,13 @@ internal sealed class CapsLockHook : IDisposable
     private IntPtr hook;
     private IntPtr mouseHook;
     private State state = State.Idle;
+    private MenuTrigger trigger = MenuTrigger.CapsLock;
+    /// <summary>Каким триггером начато текущее нажатие (имеет смысл, пока state != Idle).</summary>
+    private bool activeIsMiddle;
     /// <summary>ПКМ закрыла меню — глушим её отпускание, чтобы под курсором не открылось контекстное меню.</summary>
     private bool swallowRightUp;
 
-    public CapsLockHook(Dispatcher dispatcher)
+    public MenuHook(Dispatcher dispatcher)
     {
         this.dispatcher = dispatcher;
         proc = HookProc;
@@ -48,13 +51,30 @@ internal sealed class CapsLockHook : IDisposable
 
     public TimeSpan Threshold { get; set; } = TimeSpan.FromMilliseconds(300);
 
-    /// <summary>Если возвращает true, Caps не перехватывается (пауза, полноэкранное окно).</summary>
+    /// <summary>Чем открывается меню.</summary>
+    public MenuTrigger Trigger
+    {
+        get => trigger;
+        set
+        {
+            if (trigger == value) return;
+            trigger = value;
+            timer.Stop();
+            state = State.Idle;
+            UpdateMouseHook();
+        }
+    }
+
+    private bool UsesCaps => trigger != MenuTrigger.MiddleButton;
+    private bool UsesMiddle => trigger != MenuTrigger.CapsLock;
+
+    /// <summary>Если возвращает true, триггер не перехватывается (пауза, полноэкранное окно).</summary>
     public Func<bool> ShouldBypass { get; set; } = () => false;
 
     /// <summary>Порог удержания пройден — пора показать меню.</summary>
     public event Action? MenuRequested;
 
-    /// <summary>Caps отпущен при открытом меню.</summary>
+    /// <summary>Триггер отпущен при открытом меню.</summary>
     public event Action? MenuReleased;
 
     /// <summary>Перехватывать ли колесо мыши, пока меню открыто.</summary>
@@ -71,6 +91,7 @@ internal sealed class CapsLockHook : IDisposable
         hook = Native.SetWindowsHookEx(Native.WH_KEYBOARD_LL, proc, Native.GetModuleHandle(null), 0);
         if (hook == IntPtr.Zero)
             throw new InvalidOperationException($"SetWindowsHookEx failed: {Marshal.GetLastWin32Error()}");
+        UpdateMouseHook();
     }
 
     public void Dispose()
@@ -82,13 +103,17 @@ internal sealed class CapsLockHook : IDisposable
             hook = IntPtr.Zero;
         }
         swallowRightUp = false;
+        state = State.Idle;
         RemoveMouseHook();
     }
 
-    /// <summary>Хук мыши ставится только пока меню открыто (или ждём отпускания ПКМ).</summary>
+    /// <summary>
+    /// Хук мыши нужен постоянно, если меню открывается колесом, а в режиме только Caps Lock — пока меню открыто
+    /// (или ждём отпускания ПКМ).
+    /// </summary>
     private void UpdateMouseHook()
     {
-        bool need = state == State.Menu || swallowRightUp;
+        bool need = (UsesMiddle && hook != IntPtr.Zero) || state == State.Menu || swallowRightUp;
         if (need && mouseHook == IntPtr.Zero)
         {
             mouseHook = Native.SetWindowsHookEx(Native.WH_MOUSE_LL, mouseProc, Native.GetModuleHandle(null), 0);
@@ -120,6 +145,7 @@ internal sealed class CapsLockHook : IDisposable
             catch (Exception ex)
             {
                 Logger.Error("Ошибка в обработчике мыши", ex);
+                if (activeIsMiddle) state = State.Idle;
             }
         }
         return Native.CallNextHookEx(mouseHook, nCode, wParam, lParam);
@@ -130,9 +156,14 @@ internal sealed class CapsLockHook : IDisposable
     {
         if ((m.flags & Native.LLMHF_INJECTED) != 0) return false;
 
+        if (UsesMiddle && msg is Native.WM_MBUTTONDOWN or Native.WM_MBUTTONUP)
+        {
+            if (HandleMiddle(msg, out bool swallow)) return swallow;
+        }
+
         if (msg == Native.WM_RBUTTONDOWN && state == State.Menu)
         {
-            // Закрываем меню без выбора; Caps дальше глушим до отпускания.
+            // Закрываем меню без выбора; триггер дальше глушим до отпускания.
             state = State.Swallow;
             swallowRightUp = true;
             dispatcher.BeginInvoke(() => MenuCancelled?.Invoke());
@@ -156,13 +187,70 @@ internal sealed class CapsLockHook : IDisposable
         return false;
     }
 
+    /// <summary>Логика тап/удержание для средней кнопки мыши.</summary>
+    /// <returns>true — событие обработано здесь, <paramref name="swallow"/> говорит, глушить ли его.</returns>
+    private bool HandleMiddle(int msg, out bool swallow)
+    {
+        swallow = false;
+
+        // Нажатие начато Caps Lock — колесо не трогаем.
+        if (state != State.Idle && !activeIsMiddle) return false;
+
+        bool down = msg == Native.WM_MBUTTONDOWN;
+        switch (state)
+        {
+            case State.Idle:
+                if (!down) return false;
+                activeIsMiddle = true;
+                if (ShouldBypass())
+                {
+                    state = State.Bypass;
+                    return false;
+                }
+                state = State.Pending;
+                timer.Interval = Threshold;
+                timer.Start();
+                swallow = true;
+                return true;
+
+            case State.Bypass:
+                if (!down) state = State.Idle;
+                return true;
+
+            case State.Pending:
+                if (down) { swallow = true; return true; }
+                // Короткое нажатие — отдаём обычный щелчок колесом.
+                timer.Stop();
+                state = State.Idle;
+                Native.Send(
+                    Native.MouseButton(Native.MOUSEEVENTF_MIDDLEDOWN),
+                    Native.MouseButton(Native.MOUSEEVENTF_MIDDLEUP));
+                swallow = true;
+                return true;
+
+            case State.Menu:
+                swallow = true;
+                if (down) return true;
+                state = State.Idle;
+                dispatcher.BeginInvoke(() => MenuReleased?.Invoke());
+                return true;
+
+            case State.Swallow:
+                if (!down) state = State.Idle;
+                swallow = true;
+                return true;
+        }
+        return false;
+    }
+
     private IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam)
     {
         if (nCode >= 0)
         {
             try
             {
-                if (Handle((int)wParam, Marshal.PtrToStructure<Native.KBDLLHOOKSTRUCT>(lParam)))
+                if (UsesCaps &&
+                    Handle((int)wParam, Marshal.PtrToStructure<Native.KBDLLHOOKSTRUCT>(lParam)))
                     return 1;
             }
             catch (Exception ex)
@@ -183,12 +271,16 @@ internal sealed class CapsLockHook : IDisposable
         bool down = msg is Native.WM_KEYDOWN or Native.WM_SYSKEYDOWN;
         bool up = msg is Native.WM_KEYUP or Native.WM_SYSKEYUP;
 
+        // Нажатие начато колесом — клавиатуру не трогаем.
+        if (state != State.Idle && activeIsMiddle) return false;
+
         if (k.vkCode == VK_CAPITAL)
         {
             switch (state)
             {
                 case State.Idle:
                     if (!down) return false;
+                    activeIsMiddle = false;
                     if (ShouldBypass())
                     {
                         state = State.Bypass;

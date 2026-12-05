@@ -29,6 +29,9 @@ public enum IconKind { Auto, Glyph, File }
 /// <summary>Что делает колесо мыши, пока меню открыто.</summary>
 public enum WheelAction { None, Volume, Brightness, Tracks }
 
+/// <summary>Чем открывается меню.</summary>
+public enum MenuTrigger { CapsLock, MiddleButton, Both }
+
 public sealed class MenuItemConfig : ObservableObject
 {
     private string label = "";
@@ -85,6 +88,7 @@ public sealed class AppConfig : ObservableObject
     public const int MinItems = 2;
     public const int MaxItems = 12;
 
+    private MenuTrigger trigger = MenuTrigger.CapsLock;
     private int holdThresholdMs = 300;
     private double outerRadius = 150;
     private double deadZoneRadius = 40;
@@ -93,8 +97,10 @@ public sealed class AppConfig : ObservableObject
     private WheelAction wheelAction = WheelAction.Volume;
     private int volumeStep = 2;
     private int brightnessStep = 5;
+    private bool showMedia = true;
 
     public int Version { get; set; } = 1;
+    public MenuTrigger Trigger { get => trigger; set => Set(ref trigger, value); }
     public int HoldThresholdMs { get => holdThresholdMs; set => Set(ref holdThresholdMs, value); }
     public double OuterRadius { get => outerRadius; set => Set(ref outerRadius, value); }
     public double DeadZoneRadius { get => deadZoneRadius; set => Set(ref deadZoneRadius, value); }
@@ -105,6 +111,8 @@ public sealed class AppConfig : ObservableObject
     public int VolumeStep { get => volumeStep; set => Set(ref volumeStep, value); }
     /// <summary>Шаг яркости на один щелчок колеса, %.</summary>
     public int BrightnessStep { get => brightnessStep; set => Set(ref brightnessStep, value); }
+    /// <summary>Показывать под кольцом, что сейчас играет, с таймлайном.</summary>
+    public bool ShowMedia { get => showMedia; set => Set(ref showMedia, value); }
     public ObservableCollection<MenuItemConfig> Items { get; set; } = new();
 
     public static List<MenuItemConfig> DefaultItems() =>
@@ -135,6 +143,7 @@ public sealed class AppConfig : ObservableObject
         HoldThresholdMs = Math.Clamp(HoldThresholdMs, 50, 5000);
         OuterRadius = Math.Clamp(OuterRadius, 80, 400);
         DeadZoneRadius = Math.Clamp(DeadZoneRadius, 10, OuterRadius * 0.6);
+        if (!Enum.IsDefined(Trigger)) Trigger = MenuTrigger.CapsLock;
         if (!Enum.IsDefined(WheelAction)) WheelAction = WheelAction.Volume;
         VolumeStep = Math.Clamp(VolumeStep / 2 * 2, 2, 20);
         BrightnessStep = Math.Clamp(BrightnessStep, 1, 25);
